@@ -1,4 +1,4 @@
-# SFA Demo — PJP
+# SFA — PJP Demo
 
 Demo SFA: Callplan dan PJP. Frontend-only (React + Vite), data dummy disimpan di browser (localStorage). Demo lama (`sales-ops-web`) tetap dipakai terpisah.
 
