@@ -26,6 +26,7 @@ export interface Schedule {
   createdAt: number; // run sebelum schedule dibuat tidak pernah terjadi
   runs: { day?: string; date?: string; time: string }[]; // time "HH:mm" UTC
   outletCode: string;
+  salesCode: string; // kode salesman di template (menang atas master outlet)
   winStart?: string; // "HH:mm" UTC, jendela harian task
   winEnd?: string;
   isActive: boolean;
@@ -127,6 +128,7 @@ export function normalize(raw: RawBundle, source: PjpData["source"]): PjpData {
       id: s._id, name: s.name, periode: s.periode, frequency: s.frequency, interval: Number(s.interval) || undefined,
       activeFrom: parseUtc(s.startTime), activeUntil: parseUtc(s.endTime), createdAt: parseUtc(s.createdTime) || 0, runs,
       outletCode: s.task?.[m.keyComp] ?? s.task?.content?.[m.keyComp] ?? "",
+      salesCode: String(s.task?.[m.comps.tag ?? ""] ?? ""),
       winStart: s.task?.startTime, winEnd: s.task?.endTime,
       isActive: s.isActive !== false,
       lastRun: s.logExecuted?.status ? { status: s.logExecuted.status, at: s.logExecuted.lastExecute } : undefined,

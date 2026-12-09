@@ -78,7 +78,7 @@ export function buildForecast(data: PjpData, from: string, to: string, nowMs: nu
       const outlet = data.outlets.get(s.outletCode);
       const task = (taskIdx.get(`${s.outletCode}|${o.ymd}`) ?? []).find((t) => !used.has(t.id));
       if (task) used.add(task.id);
-      const salesCode = task?.salesCode || outlet?.salesCode || "";
+      const salesCode = task?.salesCode || s.salesCode || outlet?.salesCode || "";
       let status: VisitStatus;
       if (task) status = task.status === "DONE" ? "Selesai" : task.end < now ? "Terlewat" : task.status === "ONGOING" ? "Dirute" : "Belum dirute";
       else status = o.runAt + 10 * 60e3 < now ? "Tidak terbentuk" : "Rencana";
