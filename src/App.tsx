@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Boxes, CalendarRange, ClipboardCheck, GitBranch, LayoutDashboard, Store, UserRound, type LucideIcon } from "lucide-react";
+import { Boxes, CalendarClock, CalendarRange, ClipboardCheck, GitBranch, LayoutDashboard, Store, UserRound, type LucideIcon } from "lucide-react";
 import { AppProvider } from "@/store/app-store";
 import { Topbar } from "@/components/topbar";
 import { Toaster } from "@/components/toaster";
@@ -9,6 +9,7 @@ import { OutletsPage, ProductsPage, SalesmenPage } from "@/pages/master";
 import { PipelinePage } from "@/pages/pipeline";
 import { CallplanListPage } from "@/pages/callplan-list";
 import { CallplanDetailPage } from "@/pages/callplan-detail";
+import { PjpPage } from "@/pages/pjp";
 
 interface NavItem { key: string; label: string; icon: LucideIcon; group: string }
 const NAV: NavItem[] = [
@@ -18,6 +19,7 @@ const NAV: NavItem[] = [
   { key: "salesmen", label: "Salesman", icon: UserRound, group: "Master" },
   { key: "pipeline", label: "Pipeline", icon: GitBranch, group: "Sales" },
   { key: "callplan", label: "Callplan", icon: CalendarRange, group: "Sales" },
+  { key: "pjp", label: "PJP", icon: CalendarClock, group: "Sales" },
 ];
 
 const readHash = () => window.location.hash.replace(/^#\/?/, "") || "dashboard";
@@ -41,6 +43,7 @@ function Shell() {
       salesmen: <SalesmenPage />,
       pipeline: <PipelinePage />,
       callplan: <CallplanListPage />,
+      pjp: <PjpPage />,
     } as Record<string, JSX.Element>)[base] ?? <DashboardPage />;
 
   const groups = Array.from(new Set(NAV.map((n) => n.group)));
