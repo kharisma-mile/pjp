@@ -12,14 +12,14 @@ export const USERS: DemoUser[] = [
 ];
 
 export const PRODUCTS: Product[] = [
-  { id: "P1", sku: "UP-KR-001", name: "Kursi Plastik Napolly", category: "Furniture", uom: "Pcs", price: 85000 },
-  { id: "P2", sku: "UP-EM-002", name: "Ember Tutup 25L", category: "Household", uom: "Pcs", price: 42000 },
-  { id: "P3", sku: "UP-BK-003", name: "Baskom Bulat 40cm", category: "Household", uom: "Pcs", price: 18000 },
-  { id: "P4", sku: "UP-CT-004", name: "Container Box 50L", category: "Storage", uom: "Pcs", price: 120000 },
-  { id: "P5", sku: "UP-GL-005", name: "Gelas Plastik 12oz (isi 50)", category: "Packaging", uom: "Pak", price: 23000 },
-  { id: "P6", sku: "UP-TS-006", name: "Tempat Sampah Injak 20L", category: "Household", uom: "Pcs", price: 95000 },
-  { id: "P7", sku: "UP-RK-007", name: "Rak Susun 4 Tingkat", category: "Storage", uom: "Pcs", price: 210000 },
-  { id: "P8", sku: "UP-MJ-008", name: "Meja Lipat Plastik", category: "Furniture", uom: "Pcs", price: 175000 },
+  { id: "P1", sku: "PL-KR-001", name: "Kursi Plastik Napolly", category: "Furniture", uom: "Pcs", price: 85000 },
+  { id: "P2", sku: "PL-EM-002", name: "Ember Tutup 25L", category: "Household", uom: "Pcs", price: 42000 },
+  { id: "P3", sku: "PL-BK-003", name: "Baskom Bulat 40cm", category: "Household", uom: "Pcs", price: 18000 },
+  { id: "P4", sku: "PL-CT-004", name: "Container Box 50L", category: "Storage", uom: "Pcs", price: 120000 },
+  { id: "P5", sku: "PL-GL-005", name: "Gelas Plastik 12oz (isi 50)", category: "Packaging", uom: "Pak", price: 23000 },
+  { id: "P6", sku: "PL-TS-006", name: "Tempat Sampah Injak 20L", category: "Household", uom: "Pcs", price: 95000 },
+  { id: "P7", sku: "PL-RK-007", name: "Rak Susun 4 Tingkat", category: "Storage", uom: "Pcs", price: 210000 },
+  { id: "P8", sku: "PL-MJ-008", name: "Meja Lipat Plastik", category: "Furniture", uom: "Pcs", price: 175000 },
 ];
 
 export const SALESMEN: Salesman[] = [

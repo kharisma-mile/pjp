@@ -1,6 +1,6 @@
-# Callplan (Unggul Plastik) — demo
+# SFA Demo — PJP
 
-Callplan untuk demo ke Unggul Plastik. Frontend-only (React + Vite), data dummy disimpan di browser (localStorage). Demo lama (`sales-ops-web`) tetap dipakai terpisah.
+Demo SFA: Callplan dan PJP. Frontend-only (React + Vite), data dummy disimpan di browser (localStorage). Demo lama (`sales-ops-web`) tetap dipakai terpisah.
 
 ## Menu
 - **Dashboard** — jumlah callplan per status, siklus berjalan / berikutnya per Hub, aktivitas terakhir
