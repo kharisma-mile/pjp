@@ -3,12 +3,13 @@ import type { AuditAction, Callplan, CallplanLine, DemoUser, Opportunity, OppSta
 import { CALLPLANS, OPPS, OUTLETS, PRODUCTS, SALESMEN, USERS } from "@/data/seed";
 import { findOverlaps, overlapMessage } from "@/lib/callplan";
 import { nowStamp } from "@/lib/format";
+import { buildTaskSchedules } from "@/lib/publish";
 
 export interface Toast { id: number; tone?: "success" | "info" | "warning" | "danger"; title: string; desc?: string }
 type Result = { ok: true; id?: string } | { ok: false; error: string };
 
 interface Data { callplans: Callplan[]; opps: Opportunity[]; outlets: Outlet[]; salesmen: Salesman[]; products: Product[]; userId: string }
-const KEY = "callplan-demo-v3";
+const KEY = "callplan-demo-v4";
 const fresh = (): Data => ({ callplans: CALLPLANS, opps: OPPS, outlets: OUTLETS, salesmen: SALESMEN, products: PRODUCTS, userId: "U1" });
 function load(): Data {
   try {
@@ -114,7 +115,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!c) return { ok: false, error: "Callplan tidak ditemukan" };
     if (!can("publish_callplan")) return { ok: false, error: "Tidak punya izin publish_callplan" };
     if (c.status !== "Approved") return { ok: false, error: "Hanya callplan Approved yang bisa di-publish" };
-    replace(log({ ...c, status: "Published" }, "Publish", "Dikirim ke Mile Field sebagai jadwal kunjungan"));
+    const { schedules, issues } = buildTaskSchedules(c, data.outlets, data.salesmen);
+    const blocking = issues.filter((i) => !i.message.includes("koordinat"));
+    if (blocking.length) return { ok: false, error: blocking[0].message + (blocking.length > 1 ? ` (+${blocking.length - 1} lainnya)` : "") };
+    const at = nowStamp();
+    replace(log({ ...c, status: "Published", published: { at, schedules } }, "Publish", `${schedules.length} Task Schedule dikirim ke Mile Field (template lengkap per outlet)`, at));
     return { ok: true };
   };
 

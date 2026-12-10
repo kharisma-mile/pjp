@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, CheckCheck, Lock, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCheck, Download, Lock, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +17,8 @@ import { cycleDays, findOverlaps, overlapMessage, visitDates } from "@/lib/callp
 import { fmtDate, todayIso } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { navigate } from "@/lib/nav";
+import { buildTaskSchedules, downloadSchedulesJson, TASK_AT_UTC, WINDOW_UTC } from "@/lib/publish";
+import type { TaskSchedulePayload } from "@/data/types";
 
 export function CallplanDetailPage({ id }: { id: string }) {
   const { callplans, outlets, salesmen, can, approveCallplan, publishCallplan, toast } = useApp();
@@ -30,6 +32,9 @@ export function CallplanDetailPage({ id }: { id: string }) {
   const locked = cp.status !== "Draft";
   const totalVisits = cp.lines.reduce((n, l) => n + visitDates(cp.startDate, cp.endDate, l.hari, l.siklus).length, 0);
   const overlaps = findOverlaps(callplans, cp.hub, cp.startDate, cp.endDate, cp.id);
+  // Published: snapshot saved at Publish. Before that (or old seed data): preview from current master.
+  const preview = buildTaskSchedules(cp, outlets, salesmen);
+  const schedules = cp.published?.schedules ?? preview.schedules;
 
   const run = (kind: "approve" | "publish") => {
     const r = kind === "approve" ? approveCallplan(cp.id) : publishCallplan(cp.id);
@@ -65,7 +70,7 @@ export function CallplanDetailPage({ id }: { id: string }) {
       <CycleStrip cp={cp} outletName={outletName} salesName={salesName} />
 
       <Tabs defaultValue="lines">
-        <TabsList><TabsTrigger value="lines">Detail Callplan</TabsTrigger><TabsTrigger value="audit">Audit Trail ({cp.audit.length})</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="lines">Detail Callplan</TabsTrigger><TabsTrigger value="schedule">Task Schedule ({schedules.length})</TabsTrigger><TabsTrigger value="audit">Audit Trail ({cp.audit.length})</TabsTrigger></TabsList>
         <TabsContent value="lines">
           <Card>
             <Table>
@@ -81,6 +86,9 @@ export function CallplanDetailPage({ id }: { id: string }) {
             </Table>
             <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">File sumber: {cp.fileName} · biweekly = minggu ke-1, 3, 5 dihitung dari start cycle date</p>
           </Card>
+        </TabsContent>
+        <TabsContent value="schedule">
+          <SchedulePanel cp={cp} schedules={schedules} snapshot={!!cp.published} issues={cp.published ? [] : preview.issues.map((i) => i.message)} />
         </TabsContent>
         <TabsContent value="audit">
           <Card>
@@ -105,7 +113,7 @@ export function CallplanDetailPage({ id }: { id: string }) {
           <DialogHeader>
             <DialogTitle>{confirm === "approve" ? "Approve callplan?" : "Publish callplan?"}</DialogTitle>
             <DialogDescription>
-              {confirm === "approve" ? `${cp.id} akan dikunci. Setelah approved, callplan tidak bisa diedit.` : `${totalVisits} jadwal kunjungan ${cp.hub} (${fmtDate(cp.startDate)} – ${fmtDate(cp.endDate)}) akan dikirim ke Mile Field.`}
+              {confirm === "approve" ? `${cp.id} akan dikunci. Setelah approved, callplan tidak bisa diedit.` : `${preview.schedules.length} Task Schedule (${totalVisits} kunjungan) ${cp.hub} ${fmtDate(cp.startDate)} – ${fmtDate(cp.endDate)} akan dibuat di Mile Field. Template berisi data outlet saat ini dan salesman dari callplan; perubahan master outlet setelah publish tidak ikut.`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -115,6 +123,53 @@ export function CallplanDetailPage({ id }: { id: string }) {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+const DAY_ID: Record<string, string> = { monday: "Senin", tuesday: "Selasa", wednesday: "Rabu", thursday: "Kamis", friday: "Jumat", saturday: "Sabtu" };
+const utcToWib = (hm: string) => `${String((Number(hm.slice(0, 2)) + 7) % 24).padStart(2, "0")}${hm.slice(2)}`;
+
+/** Task Schedule payloads per callplan line: what Publish writes to Mile Field. */
+function SchedulePanel({ cp, schedules, snapshot, issues }: { cp: Callplan; schedules: TaskSchedulePayload[]; snapshot: boolean; issues: string[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const shown = schedules.find((s) => s.lineId === open);
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <p className="text-sm text-muted-foreground">
+          {snapshot ? `Dikirim saat Publish (${fmtDate(cp.published!.at)}). Data outlet dibekukan pada saat itu.` : "Pratinjau: dibentuk dari master outlet saat ini, dibekukan saat Publish."}
+          {" "}Task dibuat {utcToWib(TASK_AT_UTC)} WIB, jendela kunjungan {utcToWib(WINDOW_UTC.start)}–{utcToWib(WINDOW_UTC.end)} WIB.
+        </p>
+        <Button variant="outline" size="sm" disabled={!schedules.length} onClick={() => downloadSchedulesJson(cp, schedules)}><Download /> Unduh JSON</Button>
+      </div>
+      {issues.map((m) => <p key={m} className="border-b border-border px-4 py-2 text-sm text-destructive">{m}</p>)}
+      <Table>
+        <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Kode Outlet</TableHead><TableHead>Kode Salesman</TableHead><TableHead>Koordinat</TableHead><TableHead>Durasi</TableHead><TableHead>Jadwal</TableHead><TableHead /></TableRow></TableHeader>
+        <TableBody>
+          {schedules.map((s) => (
+            <TableRow key={s.lineId}>
+              <TableCell className="font-medium">{s.task.title}</TableCell>
+              <TableCell className="text-sm">{s.task.kodeOutlet}</TableCell>
+              <TableCell className="text-sm">{s.task.kodeSalesman}</TableCell>
+              <TableCell className="text-sm text-muted-foreground">{s.task.koordinat || "—"}</TableCell>
+              <TableCell className="text-sm">{s.task.durasi} mnt</TableCell>
+              <TableCell className="text-sm">{s.periode === "weekly" ? `Tiap ${DAY_ID[s.schedules[0].day!]}` : s.schedules.map((x) => fmtDate(x.date!)).join(", ")}</TableCell>
+              <TableCell><button className="text-sm text-primary hover:underline" onClick={() => setOpen(s.lineId)}>Payload</button></TableCell>
+            </TableRow>
+          ))}
+          {!schedules.length && <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">Belum ada Task Schedule</TableCell></TableRow>}
+        </TableBody>
+      </Table>
+      <Dialog open={!!shown} onOpenChange={(o) => !o && setOpen(null)}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>POST /task/schedule</DialogTitle>
+            <DialogDescription>{shown?.name}. Waktu dalam UTC; flowId dan hubId diisi saat dikirim.</DialogDescription>
+          </DialogHeader>
+          {shown && <pre className="mile-scroll max-h-[60vh] overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify((({ lineId: _l, hub: _h, ...r }) => r)(shown), null, 2)}</pre>}
+        </DialogContent>
+      </Dialog>
+    </Card>
   );
 }
 

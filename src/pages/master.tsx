@@ -38,12 +38,12 @@ export function ProductsPage() {
 
 export function OutletsPage() {
   const { outlets } = useApp();
-  return <MasterTable title="Outlet" subtitle="Nama toko di file import callplan harus sama dengan nama di sini, dan Hub-nya harus sesuai" rows={outlets} text={(o) => o.name + o.hub + o.address}
-    cols={[{ h: "ID", c: (o) => o.id }, { h: "Toko", c: (o) => <span className="font-medium">{o.name}</span> }, { h: "Hub", c: (o) => o.hub }, { h: "Pemilik", c: (o) => o.owner }, { h: "Alamat", c: (o) => o.address }]} />;
+  return <MasterTable title="Outlet" subtitle="Nama toko di file import callplan harus sama dengan nama di sini, dan Hub-nya harus sesuai" rows={outlets} text={(o) => o.code + o.name + o.hub + o.address}
+    cols={[{ h: "Kode", c: (o) => o.code }, { h: "Toko", c: (o) => <span className="font-medium">{o.name}</span> }, { h: "Hub", c: (o) => o.hub }, { h: "Pemilik", c: (o) => o.owner }, { h: "Alamat", c: (o) => o.address }, { h: "Koordinat", c: (o) => <span className="text-muted-foreground">{o.coord}</span> }, { h: "Durasi", c: (o) => `${o.duration} mnt` }]} />;
 }
 
 export function SalesmenPage() {
   const { salesmen } = useApp();
   return <MasterTable title="Salesman" subtitle="Nama salesman di file import callplan harus sama dengan nama di sini, dan Hub-nya harus sesuai" rows={salesmen} text={(s) => s.name + s.hub}
-    cols={[{ h: "ID", c: (s) => s.id }, { h: "Nama", c: (s) => <span className="font-medium">{s.name}</span> }, { h: "Hub", c: (s) => s.hub }, { h: "Telepon", c: (s) => s.phone }]} />;
+    cols={[{ h: "Kode", c: (s) => s.code }, { h: "Nama", c: (s) => <span className="font-medium">{s.name}</span> }, { h: "Hub", c: (s) => s.hub }, { h: "Telepon", c: (s) => s.phone }]} />;
 }

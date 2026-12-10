@@ -4,8 +4,10 @@ export type CallplanStatus = "Draft" | "Approved" | "Published";
 export type AuditAction = "Import" | "Edit" | "Approve" | "Publish";
 
 export interface Product { id: string; sku: string; name: string; category: string; uom: string; price: number }
-export interface Outlet { id: string; name: string; hub: string; address: string; owner: string }
-export interface Salesman { id: string; name: string; hub: string; phone: string }
+/** code / coord / duration are the fields copied into the Mile Field Task Schedule template at Publish. */
+export interface Outlet { id: string; code: string; name: string; hub: string; address: string; owner: string; coord: string; duration: number }
+/** code = Mile Field vehicle tag (Kode Salesman) used for dispatch. */
+export interface Salesman { id: string; code: string; name: string; hub: string; phone: string }
 
 export interface CallplanLine { id: string; outletId: string; salesmanId: string; hari: Hari; siklus: Siklus }
 
@@ -24,6 +26,32 @@ export interface Callplan {
   updatedBy: string;
   updatedAt: string;
   audit: AuditEntry[];
+  /** Task Schedule payloads written at Publish (snapshot of master data at that moment). */
+  published?: { at: string; schedules: TaskSchedulePayload[] };
+}
+
+/** Body of POST /task/schedule (MileApp API v3). Times are UTC. */
+export interface TaskSchedulePayload {
+  name: string;
+  flow: string;
+  hub: string;
+  lineId: string;
+  task: {
+    title: string;
+    kodeOutlet: string;
+    namaOutlet: string;
+    alamat: string;
+    koordinat: string;
+    durasi: number;
+    kodeSalesman: string;
+    startTime: string;
+    endTime: string;
+  };
+  startTime: string;
+  endTime: string;
+  periode: "weekly" | "byDate";
+  timeSchedules: { day?: string; date?: string; time: string }[];
+  schedules: { day?: string; date?: string; time: string[] }[];
 }
 
 export type OppStage = "Prospek" | "Dijadwalkan" | "Negosiasi" | "Menang" | "Batal";

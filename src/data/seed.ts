@@ -23,17 +23,25 @@ export const PRODUCTS: Product[] = [
 ];
 
 export const SALESMEN: Salesman[] = [
-  { id: "S1", name: "Haris", hub: "Jakarta", phone: "0812-1100-2201" },
-  { id: "S2", name: "Budi", hub: "Jakarta", phone: "0812-1100-2202" },
-  { id: "S3", name: "Andre", hub: "Bandung", phone: "0812-1100-2203" },
-  { id: "S4", name: "Sari", hub: "Surabaya", phone: "0812-1100-2204" },
-  { id: "S5", name: "Yoga", hub: "Semarang", phone: "0812-1100-2205" },
-  { id: "S6", name: "Citra", hub: "Jakarta", phone: "0812-1100-2206" },
-  { id: "S7", name: "Dimas", hub: "Bandung", phone: "0812-1100-2207" },
-  { id: "S8", name: "Rudi", hub: "Surabaya", phone: "0812-1100-2208" },
+  { id: "S1", code: "S01", name: "Haris", hub: "Jakarta", phone: "0812-1100-2201" },
+  { id: "S2", code: "S02", name: "Budi", hub: "Jakarta", phone: "0812-1100-2202" },
+  { id: "S3", code: "S03", name: "Andre", hub: "Bandung", phone: "0812-1100-2203" },
+  { id: "S4", code: "S04", name: "Sari", hub: "Surabaya", phone: "0812-1100-2204" },
+  { id: "S5", code: "S05", name: "Yoga", hub: "Semarang", phone: "0812-1100-2205" },
+  { id: "S6", code: "S06", name: "Citra", hub: "Jakarta", phone: "0812-1100-2206" },
+  { id: "S7", code: "S07", name: "Dimas", hub: "Bandung", phone: "0812-1100-2207" },
+  { id: "S8", code: "S08", name: "Rudi", hub: "Surabaya", phone: "0812-1100-2208" },
 ];
 
-const o = (id: string, name: string, hub: string, address: string, owner: string): Outlet => ({ id, name, hub, address, owner });
+const HUB_CENTER: Record<string, [number, number]> = { Jakarta: [-6.2, 106.83], Bandung: [-6.92, 107.61], Surabaya: [-7.27, 112.75], Semarang: [-6.99, 110.42] };
+/** Deterministic dummy coordinate within ~6 km of the hub centre. */
+function coordOf(id: string, hub: string) {
+  const n = Number(id.slice(1));
+  const [lat, lng] = HUB_CENTER[hub] ?? [-6.2, 106.83];
+  return `${(lat + (((n * 37) % 100) - 50) / 900).toFixed(6)},${(lng + (((n * 61) % 100) - 50) / 900).toFixed(6)}`;
+}
+const o = (id: string, name: string, hub: string, address: string, owner: string): Outlet =>
+  ({ id, code: `OUT-${id.slice(1).padStart(4, "0")}`, name, hub, address, owner, coord: coordOf(id, hub), duration: [15, 20, 30][Number(id.slice(1)) % 3] });
 /* ---------- generated dummy data (dense daily schedule) ---------- */
 
 const NAME_A = ["Sumber", "Maju", "Jaya", "Berkah", "Sinar", "Mitra", "Cahaya", "Karya", "Sejahtera", "Makmur", "Abadi", "Lestari", "Mulia", "Harapan", "Rejeki", "Bintang", "Prima", "Sentral"];
