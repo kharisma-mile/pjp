@@ -27,11 +27,11 @@ export const STEP_LABEL: Record<WizardStep, string> = {
 };
 
 /**
- * MileApp permissions the Finish step needs. add/dataType and add/data are confirmed in
- * png-order-import; add/user and add/vehicle must be checked against GET /permissions before the
- * plugin ships (a name the API does not publish shows as missing forever and blocks the wizard).
+ * MileApp permission names the Finish step needs, as published on the role (GET /user ->
+ * role.permissions[].name, checked on Demo Ligo 2026-12-10). Creating a user is `invite`; there is
+ * no add/user.
  */
-export const REQUIRED_PERMISSIONS = ["add/dataType", "add/data", "add/user", "add/vehicle"] as const;
+export const REQUIRED_PERMISSIONS = ["add/dataType", "add/data", "invite", "add/vehicle"] as const;
 
 /* ---------- data sources (MileApp data types) ---------- */
 
@@ -61,7 +61,7 @@ export const SOURCE_FIELDS: Record<SourceKind, DataTypeField[]> = { product: PRO
 
 /** What the app cannot work without. An adopted data type must declare these. */
 export const REQUIRED_FIELDS: Record<SourceKind, string[]> = {
-  product: ["productName", "uom", "price"],
+  product: ["productName"],
   customer: ["namaOutlet", "customerAddress", "customerCoordinate"],
 };
 
@@ -88,8 +88,8 @@ export type MasterKind = "product" | "customer" | "salesman" | "vehicle";
 export const MASTER_KINDS: MasterKind[] = ["product", "customer", "salesman", "vehicle"];
 export const MASTER_LABEL: Record<MasterKind, string> = { product: "Product", customer: "Customer", salesman: "Salesman", vehicle: "Vehicle" };
 
-/** sample = demo rows, import = Excel sheet, auto = one vehicle per salesman, later = fill in later. */
-export type MasterMode = "sample" | "import" | "auto" | "later";
+/** sample = demo rows, import = Excel sheet, auto = one vehicle per salesman, existing = rows already in the MileApp org, later = fill in later. */
+export type MasterMode = "sample" | "import" | "auto" | "existing" | "later";
 
 export interface MasterRows {
   product: Omit<Product, "id">[];
@@ -132,9 +132,9 @@ export const BLANK_INPUT: WizardInput = {
 export function crossCheck(input: WizardInput, existingSalesCodes: string[]): string[] {
   const codes = new Set([...existingSalesCodes, ...input.master.salesman.rows.map((s) => s.code)]);
   const out: string[] = [];
-  for (const c of input.master.customer.rows)
+  if (input.master.customer.mode !== "existing") for (const c of input.master.customer.rows)
     if (c.salesCode && !codes.has(c.salesCode)) out.push(`Customer ${c.code}: Kode Salesman ${c.salesCode} tidak ada`);
-  if (input.master.vehicle.mode !== "auto")
+  if (input.master.vehicle.mode !== "auto" && input.master.vehicle.mode !== "existing")
     for (const v of input.master.vehicle.rows)
       if (!codes.has(v.tag)) out.push(`Vehicle ${v.name}: Kode Salesman ${v.tag} tidak ada`);
   return out;
@@ -173,7 +173,8 @@ export function reviewOf(input: WizardInput): Review {
   for (const k of MASTER_KINDS) {
     const m = input.master[k];
     const n = k === "vehicle" && m.mode === "auto" ? input.master.salesman.rows.length : m.rows.length;
-    if (m.mode === "later" || n === 0) r.willSkip.push(`${MASTER_LABEL[k]}: diisi nanti`);
+    if (m.mode === "existing") r.willAdopt.push(`${n} ${MASTER_LABEL[k]} yang sudah ada di MileApp`);
+    else if (m.mode === "later" || n === 0) r.willSkip.push(`${MASTER_LABEL[k]}: diisi nanti`);
     else r.willCreate.push(`${n} ${what[k]}${m.mode === "sample" ? " (data contoh)" : m.fileName ? ` dari ${m.fileName}` : ""}`);
   }
   return r;

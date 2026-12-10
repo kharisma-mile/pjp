@@ -8,7 +8,7 @@ export const SIKLUS: Siklus[] = ["weekly", "biweekly"];
 export const USERS: DemoUser[] = [
   { id: "U1", name: "Rina Admin", role: "Admin Sales", perms: ["import_callplan", "edit_callplan"] },
   { id: "U2", name: "Dewi Supervisor", role: "Sales Supervisor", perms: ["approve_callplan", "publish_callplan"] },
-  { id: "U3", name: "Kharisma", role: "Super Admin", perms: ["import_callplan", "edit_callplan", "approve_callplan", "publish_callplan", "add/dataType", "add/data", "add/user", "add/vehicle"] },
+  { id: "U3", name: "Kharisma", role: "Super Admin", perms: ["import_callplan", "edit_callplan", "approve_callplan", "publish_callplan", "add/dataType", "add/data", "invite", "add/vehicle"] },
 ];
 
 export const PRODUCTS: Product[] = [

@@ -36,6 +36,7 @@ export async function applySetup(be: SetupBackend, existing: SetupState | null, 
   ];
   for (const [kind, run] of steps) {
     if (m[kind].mode === "later") continue;
+    if (m[kind].mode === "existing") { setup.counts![kind] = m[kind].rows.length; continue; }
     try {
       const r = await run();
       setup.counts![kind] = r.created + r.updated;

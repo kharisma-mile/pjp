@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { AuditAction, Callplan, CallplanLine, DemoUser, Opportunity, OppStage, Outlet, Product, Salesman, Vehicle } from "@/data/types";
 import { CALLPLANS, OPPS, OUTLETS, PRODUCTS, SALESMEN, USERS } from "@/data/seed";
 import type { SetupBackend, UpsertResult } from "@/setup/backend";
+import { mileSetupBackend } from "@/setup/mile-backend";
+import { loadLiveMaster } from "@/lib/mile-master";
+import { session } from "@/lib/pjp/api";
 import type { DataTypeSummary, SetupState } from "@/setup/model";
 import { findOverlaps, overlapMessage } from "@/lib/callplan";
 import { nowStamp } from "@/lib/format";
@@ -44,6 +47,9 @@ function load(): Data {
 interface Ctx extends Data {
   /** Org of the custom-module token, or null in demo mode. */
   mile: MileContext | null;
+  /** Live mode: master pages read the org. null = idle, string = loading step or error. */
+  liveMaster: { loading: boolean; error?: string; source?: { product?: string; customer?: string } };
+  reloadMaster: () => void;
   user: DemoUser;
   users: DemoUser[];
   can: (perm: string) => boolean;
@@ -172,7 +178,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setData((d) => ({ ...d, [key]: next }));
     return { created, updated };
   };
-  const setupBackend: SetupBackend = {
+  const localBackend: SetupBackend = {
     permissions: async () => new Set(user.perms),
     listDataTypes: async () => dataRef.current.dataTypes,
     ensureDataType: async (name, adoptId, fields) => {
@@ -192,10 +198,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     loadSetup: async () => dataRef.current.setup,
     saveSetup: async (st) => { dataRef.current = { ...dataRef.current, setup: st }; setData((d) => ({ ...d, setup: st })); },
   };
+  // Opened from a MileApp custom module: setup and master pages work on the real org.
+  const mile = mileContext();
+  const setupBackend: SetupBackend = mile && session.get()
+    ? mileSetupBackend(session.get(), { load: () => dataRef.current.setup, save: localBackend.saveSetup as unknown as (s: SetupState) => void })
+    : localBackend;
+
+  const [liveMaster, setLiveMaster] = useState<Ctx["liveMaster"]>({ loading: false });
+  const [reloadTick, setReloadTick] = useState(0);
+  const setupDone = !!data.setup?.completedAt;
+  useEffect(() => {
+    if (!mile || !session.get() || !setupDone) return;
+    let live = true;
+    setLiveMaster({ loading: true });
+    loadLiveMaster(session.get(), { productDataTypeId: data.setup?.productDataTypeId, customerDataTypeId: data.setup?.customerDataTypeId })
+      .then((m) => { if (!live) return; setData((d) => ({ ...d, products: m.products, outlets: m.outlets, salesmen: m.salesmen, vehicles: m.vehicles })); setLiveMaster({ loading: false, source: m.source }); })
+      .catch((e) => live && setLiveMaster({ loading: false, error: e.message }));
+    return () => { live = false; };
+  }, [setupDone, data.setup?.productDataTypeId, data.setup?.customerDataTypeId, reloadTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value: Ctx = {
     ...data,
-    mile: mileContext(),
+    mile,
+    liveMaster,
+    reloadMaster: () => setReloadTick((n) => n + 1),
     user,
     users: USERS,
     can,

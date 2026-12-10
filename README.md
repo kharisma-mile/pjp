@@ -66,5 +66,6 @@ v4 does not replace a `{token}` placeholder (that was v3); an old `?token={token
 On load the app takes the token, removes it from the address bar, keeps it in sessionStorage for the tab, and reads the org it belongs to (`GET /organizations`). So the page follows whichever org the module is installed in:
 
 - PJP goes live straight away on the hub with the most Task Schedules (switchable), no login dialog.
-- Local POC data (setup, master, callplans) is stored per org id.
+- Setup wizard and master pages (Product, Outlet, Salesman, Vehicle) work on the org: permissions from the user's role, data sources listed and adopted from `/api/v4/data-types`, rows read from `/api/v4/data`, `/vehicles`, `/users` (`src/lib/mile-master.ts`, `src/setup/mile-backend.ts`). Writing master rows to a real org (import / sample) is not enabled yet.
+- Local POC data (setup record, callplans) is stored per org id.
 - The topbar shows `MileApp · <org>`. A missing, used or expired token falls back to demo mode.

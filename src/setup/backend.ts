@@ -9,13 +9,14 @@
  * | listDataTypes    | GET /api/v4/data-types?limit=-1                                        |
  * | ensureDataType   | SDK ensureDataType (POST /api/v4/data-type, adopt by name)             |
  * | upsertData       | GET /api/v4/data?dataTypeId=&dataId= then POST / PUT /api/v4/data      |
- * | ensureSalesmen   | users by email: GET /users, POST /user (role worker, hub)              |
+ * | ensureSalesmen   | users by email: GET /users, invite (permission `invite`, role field)   |
  * | ensureVehicles   | GET /vehicles?hubId=, POST /vehicle {name, hubId, tags:[kode], assignee}|
  * | load/saveSetup   | configApi.load() / configApi.patch({ setup })                          |
  *
  * Every method adopts what exists instead of creating a second one, so a re-run is safe.
  */
 import type { DataTypeField, DataTypeSummary, MasterRows, SetupState } from "./model";
+import type { LiveMaster } from "@/lib/mile-master";
 
 export interface UpsertResult { created: number; updated: number }
 
@@ -30,6 +31,8 @@ export interface SetupBackend {
   ensureVehicles(rows: MasterRows["vehicle"]): Promise<UpsertResult>;
   /** Codes already known, for cross-sheet checks before anything is written. */
   salesCodes(): Promise<string[]>;
+  /** Rows already in the org for the chosen data sources (live backend only). */
+  preview?(ids: { productDataTypeId?: string; customerDataTypeId?: string }): Promise<LiveMaster>;
   loadSetup(): Promise<SetupState | null>;
   saveSetup(s: SetupState): Promise<void>;
 }

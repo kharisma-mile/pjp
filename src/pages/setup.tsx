@@ -34,8 +34,8 @@ export function SetupPage() {
 }
 
 function SetupSummary({ setup, onRerun }: { setup: SetupState; onRerun: () => void }) {
-  const { dataTypes, products, outlets, salesmen, vehicles } = useApp();
-  const dtName = (id?: string) => dataTypes.find((d) => d._id === id)?.name ?? "—";
+  const { dataTypes, products, outlets, salesmen, vehicles, mile, liveMaster, reloadMaster } = useApp();
+  const dtName = (id?: string) => (mile ? (id === setup.productDataTypeId ? liveMaster.source?.product : liveMaster.source?.customer) : dataTypes.find((d) => d._id === id)?.name) ?? "—";
   const rows: [string, string, number][] = [
     ["Product", dtName(setup.productDataTypeId), products.length], ["Customer", dtName(setup.customerDataTypeId), outlets.length],
     ["Salesman", "User (role worker)", salesmen.length], ["Vehicle", "Vehicle (tag = Kode Salesman)", vehicles.length],
@@ -43,28 +43,34 @@ function SetupSummary({ setup, onRerun }: { setup: SetupState; onRerun: () => vo
   return (
     <div className="space-y-4">
       <PageHeader title="Setup" subtitle={`Selesai ${fmtDate(setup.completedAt!.slice(0, 10))} oleh ${setup.completedBy}`}
-        action={<Button variant="outline" onClick={onRerun}><RotateCcw /> Jalankan ulang setup</Button>} />
+        action={<>{mile && <Button variant="outline" disabled={liveMaster.loading} onClick={reloadMaster}>Muat ulang dari MileApp</Button>}<Button variant="outline" onClick={onRerun}><RotateCcw /> Jalankan ulang setup</Button></>} />
+      {mile && <p className="text-sm text-muted-foreground">Master dibaca langsung dari organisasi <b>{mile.orgName}</b>{liveMaster.loading ? " (memuat…)" : ""}.{liveMaster.error ? ` Gagal: ${liveMaster.error}` : ""}</p>}
       <Card>
         <Table>
           <TableHeader><TableRow><TableHead>Master</TableHead><TableHead>Disimpan di</TableHead><TableHead>Jumlah</TableHead></TableRow></TableHeader>
           <TableBody>{rows.map(([k, where, n]) => <TableRow key={k}><TableCell className="font-medium">{k}</TableCell><TableCell>{where}</TableCell><TableCell>{n}</TableCell></TableRow>)}</TableBody>
         </Table>
-        <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">Jalankan ulang untuk menambah atau memperbarui master lewat Excel. Data yang sudah ada dicocokkan dengan kode (Product, Customer), email (Salesman) atau Kode Salesman (Vehicle), tidak dibuat dobel.</p>
+        {!mile && <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">Jalankan ulang untuk menambah atau memperbarui master lewat Excel. Data yang sudah ada dicocokkan dengan kode (Product, Customer), email (Salesman) atau Kode Salesman (Vehicle), tidak dibuat dobel.</p>}
       </Card>
     </div>
   );
 }
 
 const SOURCE_LABEL: Record<SourceKind, string> = { product: "Product", customer: "Customer (outlet)" };
-const MODE_LABEL: Record<MasterMode, string> = { sample: "Data contoh", import: "Import Excel", auto: "Otomatis, 1 per salesman", later: "Isi nanti" };
+const MODE_LABEL: Record<MasterMode, string> = { sample: "Data contoh", import: "Import Excel", auto: "Otomatis, 1 per salesman", existing: "Pakai data di MileApp", later: "Isi nanti" };
 const MODES: Record<MasterKind, MasterMode[]> = {
   product: ["sample", "import", "later"], customer: ["sample", "import", "later"], salesman: ["sample", "import", "later"], vehicle: ["auto", "import", "later"],
 };
+/** Opened from MileApp: masters come from the org; writing rows to a real org is not enabled yet. */
+const LIVE_MODES: MasterMode[] = ["existing", "later"];
 const sampleRows = (k: MasterKind): MasterRows[MasterKind] =>
   k === "product" ? SAMPLE.products : k === "customer" ? SAMPLE.outlets : k === "salesman" ? SAMPLE.salesmen : [];
 
 function SetupWizard({ onFinished }: { onFinished: () => void }) {
-  const { setupBackend: be, user, loadSampleTransactions } = useApp();
+  const { setupBackend: be, user, loadSampleTransactions, mile } = useApp();
+  const modesOf = (k: MasterKind) => (mile ? LIVE_MODES : MODES[k]);
+  const [previewing, setPreviewing] = useState(false);
+  const [liveRows, setLiveRows] = useState<Partial<Record<MasterKind, unknown[]>>>({});
   const [step, setStep] = useState<WizardStep>("intro");
   const [input, setInput] = useState<WizardInput>(BLANK_INPUT);
   const [existing, setExisting] = useState<SetupState | null>(null);
@@ -81,6 +87,11 @@ function SetupWizard({ onFinished }: { onFinished: () => void }) {
   useEffect(() => {
     void Promise.all([be.loadSetup(), be.listDataTypes(), be.salesCodes()]).then(([s, types, codes]) => {
       setExisting(s); setDataTypes(types); setKnownCodes(codes);
+      if (mile && !s?.productDataTypeId && !s?.customerDataTypeId) {
+        const byName = (n: string) => types.find((t) => t.name.toLowerCase() === n.toLowerCase());
+        const p = byName("Product"), c = byName("Customer");
+        setInput((x) => ({ ...x, productDataTypeId: p?._id ?? "", productDataTypeName: p?.name ?? x.productDataTypeName, customerDataTypeId: c?._id ?? "", customerDataTypeName: c?.name ?? x.customerDataTypeName }));
+      }
       if (s?.productDataTypeId || s?.customerDataTypeId) {
         const nameOf = (id?: string) => types.find((t) => t._id === id)?.name;
         setInput((c) => ({ ...c, productDataTypeId: s.productDataTypeId ?? "", productDataTypeName: nameOf(s.productDataTypeId) ?? c.productDataTypeName,
@@ -131,6 +142,7 @@ function SetupWizard({ onFinished }: { onFinished: () => void }) {
   const setMaster = <K extends MasterKind>(k: K, patch: Partial<WizardInput["master"][K]>) =>
     setInput((c) => ({ ...c, master: { ...c.master, [k]: { ...c.master[k], ...patch } } }));
   const pickMode = (k: MasterKind, mode: MasterMode) =>
+    mode === "existing" ? setMaster(k, { mode, rows: liveRows[k] ?? [], errors: [], fileName: undefined } as Partial<WizardInput["master"][MasterKind]>) :
     setMaster(k, { mode, rows: mode === "sample" ? sampleRows(k) : [], errors: [], fileName: undefined } as Partial<WizardInput["master"][MasterKind]>);
 
   const onFile = async (f: File) => {
@@ -143,6 +155,27 @@ function SetupWizard({ onFinished }: { onFinished: () => void }) {
       return { ...c, master };
     });
     setNote(`${f.name}: ${found.map((k) => `${MASTER_LABEL[k]} ${parsed[k]!.rows.length} baris${parsed[k]!.errors.length ? ` (${parsed[k]!.errors.length} error)` : ""}`).join(", ")}`);
+  };
+
+  /** Live mode: the master step starts from the rows already in the org for the chosen data sources. */
+  const goNext = async () => {
+    const to = order[at + 1];
+    if (to === "masterData" && mile && be.preview) {
+      setPreviewing(true);
+      try {
+        const m = await be.preview({ productDataTypeId: input.productDataTypeId || undefined, customerDataTypeId: input.customerDataTypeId || undefined });
+        const rows: Record<MasterKind, unknown[]> = { product: m.products, customer: m.outlets, salesman: m.salesmen, vehicle: m.vehicles };
+        setKnownCodes(m.vehicles.map((v) => v.tag).filter(Boolean));
+        setLiveRows(rows);
+        setInput((c) => {
+          const master = { ...c.master };
+          for (const k of MASTER_KINDS) (master as Record<MasterKind, unknown>)[k] = { mode: rows[k].length ? "existing" : "later", rows: rows[k], errors: [] };
+          return { ...c, master };
+        });
+      } catch (e) { setNote(`Gagal membaca master dari MileApp: ${e instanceof Error ? e.message : e}`); }
+      finally { setPreviewing(false); }
+    }
+    setStep(to);
   };
 
   /** The one write. Everything before this was collection. */
@@ -244,13 +277,14 @@ function SetupWizard({ onFinished }: { onFinished: () => void }) {
 
           {step === "masterData" && (
             <div className="space-y-4 text-sm">
+              {mile ? <p className="text-muted-foreground">Data dibaca dari organisasi <b>{mile.orgName}</b>. Import Excel dan data contoh ke organisasi MileApp belum diaktifkan di POC.</p> :
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => downloadMasterTemplate(false)}><Download /> Template Excel</Button>
                 <Button variant="outline" size="sm" onClick={() => downloadMasterTemplate(true)}><FileSpreadsheet /> Contoh isi</Button>
                 <Button size="sm" onClick={() => fileRef.current?.click()}><Upload /> Upload Excel</Button>
                 <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) await onFile(f); e.target.value = ""; }} />
                 <span className="text-xs text-muted-foreground">Satu file, sheet Product, Customer, Salesman, Vehicle. Sheet yang tidak ada dilewati.</span>
-              </div>
+              </div>}
               {note && <p className="rounded-md bg-muted px-3 py-2 text-xs">{note}</p>}
               <Table>
                 <TableHeader><TableRow><TableHead>Master</TableHead><TableHead>Sumber</TableHead><TableHead>Baris</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
@@ -264,7 +298,7 @@ function SetupWizard({ onFinished }: { onFinished: () => void }) {
                         <TableCell className="font-medium">{MASTER_LABEL[k]}</TableCell>
                         <TableCell>
                           <select className="h-8 rounded-md border border-input bg-background px-2 text-sm" value={m.mode} onChange={(e) => pickMode(k, e.target.value as MasterMode)}>
-                            {MODES[k].map((x) => <option key={x} value={x}>{MODE_LABEL[x]}</option>)}
+                            {modesOf(k).map((x) => <option key={x} value={x}>{MODE_LABEL[x]}</option>)}
                           </select>
                           {m.fileName && <span className="ml-2 text-xs text-muted-foreground">{m.fileName}</span>}
                         </TableCell>
@@ -301,7 +335,7 @@ function SetupWizard({ onFinished }: { onFinished: () => void }) {
           <div className="flex gap-2">
             <Button variant="outline" disabled={at === 0 || busy} onClick={() => { setNote(""); setStep(order[at - 1]); }}>Kembali</Button>
             {step !== "review"
-              ? <Button disabled={!valid[step]} onClick={() => { setNote(""); setStep(order[at + 1]); }}>Lanjut</Button>
+              ? <Button disabled={!valid[step] || previewing} onClick={() => { setNote(""); void goNext(); }}>{previewing ? "Membaca MileApp…" : "Lanjut"}</Button>
               : <Button disabled={busy} onClick={finish}>{busy ? "Memproses…" : "Selesai"}</Button>}
           </div>
         </div>
