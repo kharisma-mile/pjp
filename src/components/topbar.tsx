@@ -5,9 +5,10 @@ import { useApp } from "@/store/app-store";
 import { initials } from "@/lib/format";
 
 export function Topbar() {
-  const { user, users, switchUser, resetDemo, toast } = useApp();
+  const { user, users, switchUser, resetDemo, toast, mile } = useApp();
   return (
     <header className="flex h-16 shrink-0 items-center border-b border-border bg-background px-6">
+      {mile && <span className="mr-3 shrink-0 rounded-full bg-[#E3F5EC] px-2.5 py-1 text-xs font-medium text-[#1E7B4E]" title={mile.fromModule ? "Dibuka dari custom module MileApp" : "Token MileApp di tab ini"}>MileApp · {mile.orgName}</span>}
       <p className="truncate text-xs text-muted-foreground">Izin aktif: <span className="font-medium text-foreground">{user.perms.join(", ")}</span></p>
       <div className="ml-auto">
         <DropdownMenu>

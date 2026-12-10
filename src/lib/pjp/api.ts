@@ -63,6 +63,14 @@ export async function listHubs(token: string): Promise<{ id: string; name: strin
 }
 
 const pageBody = (j: any, key: string) => j?.[key] ?? j?.data ?? j;
+
+/** Hub to open first: the one with the most Task Schedules in the org, else the first hub. */
+export async function defaultHub(token: string, hubs: { id: string }[]): Promise<string | undefined> {
+  const rows = await allPages(token, "/task/schedules?limit=500", "taskSchedules", 5).catch(() => []);
+  const count = new Map<string, number>();
+  for (const s of rows) if (s.hubId && !s.isDeleted) count.set(s.hubId, (count.get(s.hubId) ?? 0) + 1);
+  return [...count.entries()].filter(([id]) => hubs.some((h) => h.id === id)).sort((a, b) => b[1] - a[1])[0]?.[0] ?? hubs[0]?.id;
+}
 async function allPages(token: string, path: string, key: string, max = 40): Promise<any[]> {
   const out: any[] = [];
   for (let page = 1; page <= max; page++) {

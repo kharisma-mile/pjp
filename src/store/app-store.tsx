@@ -5,6 +5,7 @@ import type { SetupBackend, UpsertResult } from "@/setup/backend";
 import type { DataTypeSummary, SetupState } from "@/setup/model";
 import { findOverlaps, overlapMessage } from "@/lib/callplan";
 import { nowStamp } from "@/lib/format";
+import { mileContext, type MileContext } from "@/lib/mile-context";
 import { buildTaskSchedules } from "@/lib/publish";
 
 export interface Toast { id: number; tone?: "success" | "info" | "warning" | "danger"; title: string; desc?: string }
@@ -17,7 +18,8 @@ interface Data {
   /** Mock of the plugin's org-data config `{ setup }`. null = wizard never finished. */
   setup: SetupState | null;
 }
-const KEY = "callplan-demo-v5";
+/** Local data is kept per MileApp org, so the same page opened from two orgs' custom modules never mixes. */
+const storageKey = () => `callplan-demo-v5${mileContext() ? `:${mileContext()!.orgId}` : ""}`;
 
 /**
  * A fresh org: no master data, setup not run. Two data types already exist, the way a real org
@@ -33,13 +35,15 @@ const fresh = (): Data => ({ callplans: [], opps: [], outlets: [], salesmen: [],
 export const SAMPLE = { products: PRODUCTS, outlets: OUTLETS, salesmen: SALESMEN, callplans: CALLPLANS, opps: OPPS };
 function load(): Data {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(storageKey());
     if (raw) return { ...fresh(), ...JSON.parse(raw) };
   } catch { /* ignore */ }
   return fresh();
 }
 
 interface Ctx extends Data {
+  /** Org of the custom-module token, or null in demo mode. */
+  mile: MileContext | null;
   user: DemoUser;
   users: DemoUser[];
   can: (perm: string) => boolean;
@@ -72,7 +76,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Data>(load);
   const [toasts, setToasts] = useState<Toast[]>([]);
   useEffect(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* ignore */ }
+    try { localStorage.setItem(storageKey(), JSON.stringify(data)); } catch { /* ignore */ }
   }, [data]);
 
   const user = USERS.find((u) => u.id === data.userId) ?? USERS[0];
@@ -191,6 +195,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value: Ctx = {
     ...data,
+    mile: mileContext(),
     user,
     users: USERS,
     can,

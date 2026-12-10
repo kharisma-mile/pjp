@@ -51,3 +51,17 @@ Built to move into a `mile-v4-ui-plugin-sdk` plugin with little change (pattern 
 | `pages/setup.tsx` (shadcn components) | same component tree with `@mile/ui` (Button, Badge, Card, Input, Label, Table) |
 | `setup` in localStorage | `configApi.patch({ setup })` in org-data |
 | gate in `App.tsx` | gate in the plugin's main page (`isSetupComplete`) |
+
+## Open from a MileApp custom module
+
+Register a custom module of type **Web** with the URL
+
+```
+https://kharisma-mile.github.io/pjp/?token={token}#/pjp
+```
+
+MileApp replaces `{token}` with the signed-in user's token. On load the app takes the token (from `?token=` or `#/route?token=`), removes it from the address bar, keeps it in sessionStorage for the tab, and reads the org it belongs to (`GET /organizations`). So the page follows whichever org the module is installed in:
+
+- PJP goes live straight away on the hub with the most Task Schedules (switchable), no login dialog.
+- Local POC data (setup, master, callplans) is stored per org id.
+- The topbar shows `MileApp · <org>`. An unreplaced `{token}` or an expired token falls back to demo mode.

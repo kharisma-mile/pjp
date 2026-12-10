@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
 import { useApp } from "@/store/app-store";
 import { normalize, ymdWib, type PjpData, type RawBundle, type Salesman } from "@/lib/pjp/model";
 import { addDays, buildForecast, capacityMin, MISSED, onLeave, weekdayOf, type Forecast, type Visit, type VisitStatus } from "@/lib/pjp/forecast";
-import { listHubs, listOrgs, loadLive, loadSnapshot, login, session, switchOrg, type OrgChoice } from "@/lib/pjp/api";
+import { defaultHub, listHubs, listOrgs, loadLive, loadSnapshot, login, session, switchOrg, type OrgChoice } from "@/lib/pjp/api";
+import { clearMileContext } from "@/lib/mile-context";
 
 type Mode = "week" | "4w" | "month";
 const MODES: { v: Mode; l: string }[] = [{ v: "week", l: "1 minggu" }, { v: "4w", l: "4 minggu" }, { v: "month", l: "Bulan" }];
@@ -53,6 +54,19 @@ export function PjpPage() {
   const [salesFilter, setSalesFilter] = useState("all");
   const [cell, setCell] = useState<{ sales: string; ymd: string } | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
+  // A token already in this tab (custom module or earlier connect): go live without asking.
+  const [autoDone, setAutoDone] = useState(() => !session.get());
+  useEffect(() => {
+    if (autoDone) return;
+    const token = session.get();
+    setLoading("Menghubungkan MileApp");
+    (async () => {
+      const hubs = await listHubs(token);
+      const hubId = await defaultHub(token, hubs);
+      if (!hubId) throw new Error("Organisasi ini belum punya hub");
+      setLive({ token, hubId, hubs });
+    })().catch((e) => { setError(e.message); if (e.status === 401) clearMileContext(); setLoading(null); }).finally(() => setAutoDone(true));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const data: PjpData | null = useMemo(() => (raw ? normalize(raw, source) : null), [raw, source]);
   const nowMs = useMemo(() => (source === "snapshot" && raw?.capturedAt ? Date.parse(raw.capturedAt) : Date.now()), [raw, source]);
@@ -64,14 +78,15 @@ export function PjpPage() {
   const loadLivePeriod = useCallback(async (l: Live, f: string, t: string) => {
     setError(null);
     try { setRaw(await loadLive(l.token, l.hubId, f, t, undefined, (s) => setLoading(s))); setSource("live"); }
-    catch (e: any) { setError(e.message); if (e.status === 401) { session.clear(); setLive(null); } }
+    catch (e: any) { setError(e.message); if (e.status === 401) { clearMileContext(); setLive(null); } }
     finally { setLoading(null); }
   }, []);
   useEffect(() => {
     if (live) { void loadLivePeriod(live, from, to); return; }
+    if (!autoDone) return;
     setLoading("Memuat snapshot"); setError(null);
     loadSnapshot().then((r) => { setRaw(r); setSource("snapshot"); }).catch((e) => setError(e.message)).finally(() => setLoading(null));
-  }, [live, live ? from : "", live ? to : ""]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [live, autoDone, live ? from : "", live ? to : ""]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fc: Forecast | null = useMemo(() => (data ? buildForecast(data, from, to, nowMs) : null), [data, from, to, nowMs]);
 
@@ -129,7 +144,7 @@ export function PjpPage() {
               {live.hubs.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
             </select>
             <Button variant="outline" disabled={!!loading} onClick={() => loadLivePeriod(live, from, to)}><RefreshCw className={cn(loading && "animate-spin")} /> Muat ulang</Button>
-            <Button variant="ghost" onClick={() => { session.clear(); setLive(null); setAnchor(null); toast({ tone: "info", title: "Kembali ke snapshot" }); }}><LogOut /> Putuskan</Button>
+            <Button variant="ghost" onClick={() => { clearMileContext(); setLive(null); setAnchor(null); toast({ tone: "info", title: "Kembali ke snapshot" }); }}><LogOut /> Putuskan</Button>
           </> : <Button variant="outline" onClick={() => setConnectOpen(true)}><Link2 /> Hubungkan MileApp</Button>}
           <Button variant="outline" onClick={exportCsv}><Download /> Export CSV</Button>
         </>}
