@@ -54,14 +54,17 @@ Built to move into a `mile-v4-ui-plugin-sdk` plugin with little change (pattern 
 
 ## Open from a MileApp custom module
 
-Register a custom module of type **Web** with the URL
+Register a custom module of type **Web**. mile-v4-ui (`src/lib/plugins/resolveModuleUrl.ts`) opens it in one of two ways, and both work:
 
-```
-https://kharisma-mile.github.io/pjp/?token={token}#/pjp
-```
+| Registered URL | What v4 opens |
+|---|---|
+| `https://kharisma-mile.github.io/pjp/?st={SHORT_TOKEN}#/pjp` (recommended) | `{SHORT_TOKEN}` replaced by a one-time token; the app trades it for the bearer via `POST /short-token/resolve` |
+| `https://kharisma-mile.github.io/pjp/#/pjp` | v4 appends `?token=<login token>` at the end (inside the hash) |
 
-MileApp replaces `{token}` with the signed-in user's token. On load the app takes the token (from `?token=` or `#/route?token=`), removes it from the address bar, keeps it in sessionStorage for the tab, and reads the org it belongs to (`GET /organizations`). So the page follows whichever org the module is installed in:
+v4 does not replace a `{token}` placeholder (that was v3); an old `?token={token}` URL still works because the appended token is read too.
+
+On load the app takes the token, removes it from the address bar, keeps it in sessionStorage for the tab, and reads the org it belongs to (`GET /organizations`). So the page follows whichever org the module is installed in:
 
 - PJP goes live straight away on the hub with the most Task Schedules (switchable), no login dialog.
 - Local POC data (setup, master, callplans) is stored per org id.
-- The topbar shows `MileApp · <org>`. An unreplaced `{token}` or an expired token falls back to demo mode.
+- The topbar shows `MileApp · <org>`. A missing, used or expired token falls back to demo mode.
