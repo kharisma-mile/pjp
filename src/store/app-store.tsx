@@ -1,6 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import type { AuditAction, Callplan, CallplanLine, DemoUser, Opportunity, OppStage, Outlet, Product, Salesman } from "@/data/types";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import type { AuditAction, Callplan, CallplanLine, DemoUser, Opportunity, OppStage, Outlet, Product, Salesman, Vehicle } from "@/data/types";
 import { CALLPLANS, OPPS, OUTLETS, PRODUCTS, SALESMEN, USERS } from "@/data/seed";
+import type { SetupBackend, UpsertResult } from "@/setup/backend";
+import type { DataTypeSummary, SetupState } from "@/setup/model";
 import { findOverlaps, overlapMessage } from "@/lib/callplan";
 import { nowStamp } from "@/lib/format";
 import { buildTaskSchedules } from "@/lib/publish";
@@ -8,9 +10,27 @@ import { buildTaskSchedules } from "@/lib/publish";
 export interface Toast { id: number; tone?: "success" | "info" | "warning" | "danger"; title: string; desc?: string }
 type Result = { ok: true; id?: string } | { ok: false; error: string };
 
-interface Data { callplans: Callplan[]; opps: Opportunity[]; outlets: Outlet[]; salesmen: Salesman[]; products: Product[]; userId: string }
-const KEY = "callplan-demo-v4";
-const fresh = (): Data => ({ callplans: CALLPLANS, opps: OPPS, outlets: OUTLETS, salesmen: SALESMEN, products: PRODUCTS, userId: "U1" });
+interface Data {
+  callplans: Callplan[]; opps: Opportunity[]; outlets: Outlet[]; salesmen: Salesman[]; products: Product[]; vehicles: Vehicle[]; userId: string;
+  /** Mock of the org's MileApp data types (GET /api/v4/data-types). */
+  dataTypes: DataTypeSummary[];
+  /** Mock of the plugin's org-data config `{ setup }`. null = wizard never finished. */
+  setup: SetupState | null;
+}
+const KEY = "callplan-demo-v5";
+
+/**
+ * A fresh org: no master data, setup not run. Two data types already exist, the way a real org
+ * would have some: one complete Customer type (adoptable) and an old product type missing fields.
+ */
+const PRESET_DATA_TYPES: DataTypeSummary[] = [
+  { _id: "dt-customer", name: "Customer", fields: ["dataId", "namaOutlet", "customerAddress", "customerCoordinate", "kanal", "kodeSalesman", "durasi"].map((id) => ({ id })) },
+  { _id: "dt-produk-lama", name: "Produk_Lama", fields: ["dataId", "productName", "category"].map((id) => ({ id })) },
+];
+const fresh = (): Data => ({ callplans: [], opps: [], outlets: [], salesmen: [], products: [], vehicles: [], userId: "U3", dataTypes: PRESET_DATA_TYPES, setup: null });
+
+/** Demo transactions reference the sample master ids, so they are loaded only with the sample master. */
+export const SAMPLE = { products: PRODUCTS, outlets: OUTLETS, salesmen: SALESMEN, callplans: CALLPLANS, opps: OPPS };
 function load(): Data {
   try {
     const raw = localStorage.getItem(KEY);
@@ -29,6 +49,9 @@ interface Ctx extends Data {
   editCallplan: (id: string, patch: { startDate: string; endDate: string; lines: CallplanLine[] }, note: string) => Result;
   approveCallplan: (id: string) => Result;
   publishCallplan: (id: string) => Result;
+  /** Local implementation of the setup backend; the plugin swaps in one built on the host http. */
+  setupBackend: SetupBackend;
+  loadSampleTransactions: () => void;
   moveOpp: (id: string, stage: OppStage) => void;
   addOpp: (o: Omit<Opportunity, "id">) => void;
   toasts: Toast[];
@@ -123,6 +146,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return { ok: true };
   };
 
+  // Writes go through setData(fn) so sequential awaits in applySetup compose on the latest state.
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const upsert = <T extends { id: string }>(key: "products" | "outlets" | "salesmen" | "vehicles", rows: Omit<T, "id">[], keyOf: (r: Omit<T, "id">) => string, prefix: string): UpsertResult => {
+    const list = dataRef.current[key] as unknown as T[];
+    const byKey = new Map(list.map((x) => [keyOf(x).toLowerCase(), x]));
+    let created = 0, updated = 0, n = list.length;
+    const next = [...list];
+    const ids = new Set(list.map((x) => x.id));
+    const newId = () => { while (ids.has(`${prefix}${++n}`)); return `${prefix}${n}`; };
+    for (const r of rows) {
+      const hit = byKey.get(keyOf(r).toLowerCase());
+      if (hit) { next[next.indexOf(hit)] = { ...hit, ...r, id: hit.id }; updated++; continue; }
+      // sample rows carry their seed id, so the sample callplans still point at them
+      const given = (r as Partial<T>).id;
+      const x = { ...r, id: given && !ids.has(given) ? given : newId() } as T;
+      ids.add(x.id); next.push(x); byKey.set(keyOf(r).toLowerCase(), x); created++;
+    }
+    dataRef.current = { ...dataRef.current, [key]: next };
+    setData((d) => ({ ...d, [key]: next }));
+    return { created, updated };
+  };
+  const setupBackend: SetupBackend = {
+    permissions: async () => new Set(user.perms),
+    listDataTypes: async () => dataRef.current.dataTypes,
+    ensureDataType: async (name, adoptId, fields) => {
+      const types = dataRef.current.dataTypes;
+      const found = types.find((t) => t._id === adoptId) ?? types.find((t) => t.name === name);
+      if (found) return found._id;
+      const dt: DataTypeSummary = { _id: `dt-${name.toLowerCase()}`, name, fields: [{ id: "dataId" }, ...fields.map((f) => ({ id: f.id, title: f.title }))] };
+      dataRef.current = { ...dataRef.current, dataTypes: [...types, dt] };
+      setData((d) => ({ ...d, dataTypes: [...d.dataTypes, dt] }));
+      return dt._id;
+    },
+    upsertProducts: async (_dt, rows) => upsert<Product>("products", rows, (r) => r.sku, "P"),
+    upsertCustomers: async (_dt, rows) => upsert<Outlet>("outlets", rows, (r) => r.code, "O"),
+    ensureSalesmen: async (rows) => upsert<Salesman>("salesmen", rows, (r) => r.email, "S"),
+    ensureVehicles: async (rows) => upsert<Vehicle>("vehicles", rows, (r) => r.tag, "V"),
+    salesCodes: async () => dataRef.current.salesmen.map((s) => s.code),
+    loadSetup: async () => dataRef.current.setup,
+    saveSetup: async (st) => { dataRef.current = { ...dataRef.current, setup: st }; setData((d) => ({ ...d, setup: st })); },
+  };
+
   const value: Ctx = {
     ...data,
     user,
@@ -134,6 +200,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     editCallplan,
     approveCallplan,
     publishCallplan,
+    setupBackend,
+    loadSampleTransactions: () => setData((d) => ({ ...d, callplans: d.callplans.length ? d.callplans : SAMPLE.callplans, opps: d.opps.length ? d.opps : SAMPLE.opps })),
     moveOpp: (id, stage) => setData((d) => ({ ...d, opps: d.opps.map((o) => (o.id === id ? { ...o, stage } : o)) })),
     addOpp: (o) => setData((d) => ({ ...d, opps: [...d.opps, { ...o, id: `OP-${String(d.opps.length + 1).padStart(3, "0")}` }] })),
     toasts,

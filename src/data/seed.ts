@@ -8,7 +8,7 @@ export const SIKLUS: Siklus[] = ["weekly", "biweekly"];
 export const USERS: DemoUser[] = [
   { id: "U1", name: "Rina Admin", role: "Admin Sales", perms: ["import_callplan", "edit_callplan"] },
   { id: "U2", name: "Dewi Supervisor", role: "Sales Supervisor", perms: ["approve_callplan", "publish_callplan"] },
-  { id: "U3", name: "Kharisma", role: "Super Admin", perms: ["import_callplan", "edit_callplan", "approve_callplan", "publish_callplan"] },
+  { id: "U3", name: "Kharisma", role: "Super Admin", perms: ["import_callplan", "edit_callplan", "approve_callplan", "publish_callplan", "add/dataType", "add/data", "add/user", "add/vehicle"] },
 ];
 
 export const PRODUCTS: Product[] = [
@@ -23,14 +23,14 @@ export const PRODUCTS: Product[] = [
 ];
 
 export const SALESMEN: Salesman[] = [
-  { id: "S1", code: "S01", name: "Haris", hub: "Jakarta", phone: "0812-1100-2201" },
-  { id: "S2", code: "S02", name: "Budi", hub: "Jakarta", phone: "0812-1100-2202" },
-  { id: "S3", code: "S03", name: "Andre", hub: "Bandung", phone: "0812-1100-2203" },
-  { id: "S4", code: "S04", name: "Sari", hub: "Surabaya", phone: "0812-1100-2204" },
-  { id: "S5", code: "S05", name: "Yoga", hub: "Semarang", phone: "0812-1100-2205" },
-  { id: "S6", code: "S06", name: "Citra", hub: "Jakarta", phone: "0812-1100-2206" },
-  { id: "S7", code: "S07", name: "Dimas", hub: "Bandung", phone: "0812-1100-2207" },
-  { id: "S8", code: "S08", name: "Rudi", hub: "Surabaya", phone: "0812-1100-2208" },
+  { id: "S1", code: "S01", name: "Haris", hub: "Jakarta", phone: "0812-1100-2201", email: "haris@example.com" },
+  { id: "S2", code: "S02", name: "Budi", hub: "Jakarta", phone: "0812-1100-2202", email: "budi@example.com" },
+  { id: "S3", code: "S03", name: "Andre", hub: "Bandung", phone: "0812-1100-2203", email: "andre@example.com" },
+  { id: "S4", code: "S04", name: "Sari", hub: "Surabaya", phone: "0812-1100-2204", email: "sari@example.com" },
+  { id: "S5", code: "S05", name: "Yoga", hub: "Semarang", phone: "0812-1100-2205", email: "yoga@example.com" },
+  { id: "S6", code: "S06", name: "Citra", hub: "Jakarta", phone: "0812-1100-2206", email: "citra@example.com" },
+  { id: "S7", code: "S07", name: "Dimas", hub: "Bandung", phone: "0812-1100-2207", email: "dimas@example.com" },
+  { id: "S8", code: "S08", name: "Rudi", hub: "Surabaya", phone: "0812-1100-2208", email: "rudi@example.com" },
 ];
 
 const HUB_CENTER: Record<string, [number, number]> = { Jakarta: [-6.2, 106.83], Bandung: [-6.92, 107.61], Surabaya: [-7.27, 112.75], Semarang: [-6.99, 110.42] };
@@ -167,3 +167,4 @@ export const CALLPLANS: Callplan[] = [
     ],
   })),
 ];
+

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Boxes, CalendarClock, CalendarRange, ClipboardCheck, GitBranch, LayoutDashboard, Store, UserRound, type LucideIcon } from "lucide-react";
-import { AppProvider } from "@/store/app-store";
+import { Boxes, CalendarClock, CalendarRange, ClipboardCheck, GitBranch, LayoutDashboard, Settings2, Store, Truck, UserRound, type LucideIcon } from "lucide-react";
+import { AppProvider, useApp } from "@/store/app-store";
 import { Topbar } from "@/components/topbar";
 import { Toaster } from "@/components/toaster";
 import { cn } from "@/lib/utils";
 import { DashboardPage } from "@/pages/dashboard";
-import { OutletsPage, ProductsPage, SalesmenPage } from "@/pages/master";
+import { OutletsPage, ProductsPage, SalesmenPage, VehiclesPage } from "@/pages/master";
+import { SetupPage } from "@/pages/setup";
+import { isSetupComplete } from "@/setup/model";
 import { PipelinePage } from "@/pages/pipeline";
 import { CallplanListPage } from "@/pages/callplan-list";
 import { CallplanDetailPage } from "@/pages/callplan-detail";
@@ -17,9 +19,11 @@ const NAV: NavItem[] = [
   { key: "products", label: "Product", icon: Boxes, group: "Master" },
   { key: "outlets", label: "Outlet", icon: Store, group: "Master" },
   { key: "salesmen", label: "Salesman", icon: UserRound, group: "Master" },
+  { key: "vehicles", label: "Vehicle", icon: Truck, group: "Master" },
   { key: "pipeline", label: "Pipeline", icon: GitBranch, group: "Sales" },
   { key: "callplan", label: "Callplan", icon: CalendarRange, group: "Sales" },
   { key: "pjp", label: "PJP", icon: CalendarClock, group: "Sales" },
+  { key: "setup", label: "Setup", icon: Settings2, group: "Pengaturan" },
 ];
 
 const readHash = () => window.location.hash.replace(/^#\/?/, "") || "dashboard";
@@ -33,14 +37,20 @@ function Shell() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const [base, param] = route.split("/");
+  const { setup } = useApp();
+  const ready = isSetupComplete(setup);
 
+  // Setup is a gate: until it finishes, every route shows the wizard.
   const page =
+    !ready ? <SetupPage /> :
     base === "callplan" && param ? <CallplanDetailPage key={param} id={param} /> :
     ({
       dashboard: <DashboardPage />,
       products: <ProductsPage />,
       outlets: <OutletsPage />,
       salesmen: <SalesmenPage />,
+      vehicles: <VehiclesPage />,
+      setup: <SetupPage />,
       pipeline: <PipelinePage />,
       callplan: <CallplanListPage />,
       pjp: <PjpPage />,
@@ -63,7 +73,7 @@ function Shell() {
               {g && <p className="px-2 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{g}</p>}
               {NAV.filter((n) => n.group === g).map((n) => {
                 const Icon = n.icon;
-                const active = base === n.key;
+                const active = ready ? base === n.key : n.key === "setup";
                 return (
                   <button key={n.key} onClick={() => navigate(n.key)}
                     className={cn("flex w-full items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",

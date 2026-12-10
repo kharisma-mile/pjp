@@ -37,3 +37,17 @@ npm install
 npm run dev      # http://localhost:5181
 npm run build    # output dist/ (base relatif, bisa di GitHub Pages)
 ```
+
+## Setup wizard (gate)
+
+A fresh org opens on **Setup** until it is finished: Kebutuhan → Izin → Data Source → Master Data → Review. Nothing is written until **Selesai**; then data sources are adopted or created and Product, Customer, Salesman and Vehicle are upserted (matched on kode / email / Kode Salesman, so a re-run never duplicates). Master data comes from sample rows, one Excel file (sheets Product, Customer, Salesman, Vehicle) or "isi nanti"; vehicles can be generated one per salesman.
+
+Built to move into a `mile-v4-ui-plugin-sdk` plugin with little change (pattern from branch `custom-module/png-order-import`):
+
+| POC | Plugin |
+|---|---|
+| `src/setup/model.ts`, `apply.ts`, `master-import.ts` | copy as is (pure logic, same names as the SDK wizard) |
+| `src/setup/backend.ts` local implementation in `store/app-store.tsx` | implementation on `usePluginHost().http`, mapping in the header of `backend.ts` |
+| `pages/setup.tsx` (shadcn components) | same component tree with `@mile/ui` (Button, Badge, Card, Input, Label, Table) |
+| `setup` in localStorage | `configApi.patch({ setup })` in org-data |
+| gate in `App.tsx` | gate in the plugin's main page (`isSetupComplete`) |
